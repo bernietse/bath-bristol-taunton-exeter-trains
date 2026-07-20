@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bath → Bristol → Taunton → Exeter | Next Fastest Trains</title>
+<style>
+  :root{
+    --bg:#0f172a; --card:#1e293b; --card2:#162032; --text:#e2e8f0; --muted:#94a3b8;
+    --accent:#38bdf8; --good:#22c55e; --warn:#f59e0b; --bad:#ef4444; --border:#2d3b52;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f1f5f9; --card:#ffffff; --card2:#f8fafc; --text:#0f172a; --muted:#475569;
+      --accent:#0284c7; --good:#16a34a; --warn:#b45309; --bad:#dc2626; --border:#e2e8f0; }
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--text); padding:24px 16px 60px;
+  }
+  .wrap{max-width:900px; margin:0 auto;}
+  header{margin-bottom:20px;}
+  h1{font-size:1.5rem; margin:0 0 4px;}
+  .sub{color:var(--muted); font-size:.9rem;}
+  .toolbar{display:flex; align-items:center; gap:12px; margin:16px 0 24px; flex-wrap:wrap;}
+  button{
+    background:var(--accent); color:#fff; border:none; padding:9px 16px; border-radius:8px;
+    font-size:.9rem; font-weight:600; cursor:pointer;
+  }
+  button:disabled{opacity:.6; cursor:default;}
+  .updated{color:var(--muted); font-size:.82rem;}
+  .leg{
+    background:var(--card); border:1px solid var(--border); border-radius:14px;
+    padding:18px 20px; margin-bottom:18px;
+  }
+  .leg h2{margin:0 0 12px; font-size:1.1rem; display:flex; align-items:center; gap:8px;}
+  .leg h2 .route{color:var(--text);}
+  .leg h2 .arrow{color:var(--accent);}
+  .status-line{color:var(--muted); font-size:.85rem; margin-bottom:10px;}
+  .best{
+    display:flex; flex-wrap:wrap; gap:18px; align-items:center;
+    background:var(--card2); border:1px solid var(--border); border-radius:10px;
+    padding:14px 16px; margin-bottom:12px;
+  }
+  .best .times{display:flex; flex-direction:column; gap:2px; min-width:110px;}
+  .best .times .label{font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted);}
+  .best .times .value{font-size:1.3rem; font-weight:700;}
+  .best .times .value.delayed{color:var(--warn);}
+  .best .times .value.ontime{color:var(--good);}
+  .best .meta{display:flex; flex-direction:column; gap:3px; font-size:.85rem; color:var(--muted); flex:1; min-width:180px;}
+  .best .meta b{color:var(--text);}
+  .badge{
+    display:inline-block; font-size:.72rem; font-weight:700; padding:3px 9px; border-radius:999px;
+    text-transform:uppercase; letter-spacing:.03em;
+  }
+  .badge.ontime{background:rgba(34,197,94,.15); color:var(--good);}
+  .badge.delayed{background:rgba(245,158,11,.15); color:var(--warn);}
+  .badge.cancelled{background:rgba(239,68,68,.15); color:var(--bad);}
+  .why{font-size:.8rem; color:var(--warn); margin-top:4px;}
+  .nrcc{font-size:.78rem; color:var(--muted); background:rgba(245,158,11,.08); border-left:3px solid var(--warn); padding:6px 10px; border-radius:4px; margin-bottom:12px;}
+  table{width:100%; border-collapse:collapse; font-size:.82rem;}
+  th,td{text-align:left; padding:6px 8px; border-bottom:1px solid var(--border);}
+  th{color:var(--muted); font-weight:600; font-size:.72rem; text-transform:uppercase;}
+  tr.winner td{font-weight:700;}
+  tr.cancelled td{color:var(--muted); text-decoration:line-through;}
+  details summary{cursor:pointer; color:var(--accent); font-size:.82rem; margin-top:8px;}
+  .error{color:var(--bad); font-size:.85rem;}
+  footer{color:var(--muted); font-size:.75rem; margin-top:30px; line-height:1.5;}
+  footer a{color:var(--accent);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Bath → Bristol → Taunton → Exeter</h1>
+    <div class="sub">Next fastest available train on each leg, live from National Rail — including a delayed service if it's now the quickest way there.</div>
+  </header>
+
+  <div class="toolbar">
+    <button id="refreshBtn">Refresh now</button>
+    <span class="updated" id="lastUpdated">Loading…</span>
+  </div>
+
+  <div id="legs">
+    <div class="leg" data-from="BTH" data-to="BRI">
+      <h2><span class="route">Bath Spa</span> <span class="arrow">→</span> <span class="route">Bristol Temple Meads</span></h2>
+      <div class="body">Loading…</div>
+    </div>
+    <div class="leg" data-from="BRI" data-to="TAU">
+      <h2><span class="route">Bristol Temple Meads</span> <span class="arrow">→</span> <span class="route">Taunton</span></h2>
+      <div class="body">Loading…</div>
+    </div>
+    <div class="leg" data-from="TAU" data-to="EXD">
+      <h2><span class="route">Taunton</span> <span class="arrow">→</span> <span class="route">Exeter St Davids</span></h2>
+      <div class="body">Loading…</div>
+    </div>
+  </div>
+
+  <footer>
+    Live departure/arrival data from National Rail's Darwin feed, via the free community-run
+    <a href="https://github.com/davwheat/Huxley2" target="_blank" rel="noopener">Huxley2-style</a> proxy at
+    <code>onrails.azurewebsites.net</code>. That proxy has no uptime guarantee — if a leg shows an error, wait a
+    minute and refresh, or swap the <code>API_BASE</code> constant in the page source for another Huxley2-compatible
+    instance (e.g. a self-hosted one). "Fastest" = earliest realistic arrival time across the next services shown on
+    the board, factoring in live delays — not just the next train to depart. Auto-refreshes every 60 seconds.
+  </footer>
+</div>
+
+<script>
+const API_BASE = "https://onrails.azurewebsites.net";
+const NUM_ROWS = 10;
+const REFRESH_MS = 60000;
+
+function parseHHMM(str){
+  const m = /^(\d{2}):(\d{2})$/.exec(str || "");
+  if(!m) return null;
+  return parseInt(m[1],10)*60 + parseInt(m[2],10);
+}
+
+// Resolve a service's best-known arrival time-of-day in minutes, plus display strings.
+function effectiveArrival(svc){
+  const staMin = parseHHMM(svc.sta);
+  const etaMin = parseHHMM(svc.eta); // eta is sometimes an actual HH:MM, sometimes "On time"/"Delayed"/"No report"
+  const isOnTime = svc.eta === "On time";
+  const isDelayedNoTime = svc.eta === "Delayed" || svc.eta === "No report" || svc.eta === "Unknown";
+  let minutes;
+  if(etaMin !== null) minutes = etaMin;
+  else if(isOnTime && staMin !== null) minutes = staMin;
+  else minutes = staMin; // fall back to schedule if we truly have no better estimate
+  return { minutes, isOnTime, isDelayedNoTime, staMin, etaMin };
+}
+
+function fmtEta(svc){
+  if(svc.isCancelled) return "Cancelled";
+  return svc.eta || "-";
+}
+
+function statusBadge(svc){
+  if(svc.isCancelled) return '<span class="badge cancelled">Cancelled</span>';
+  if(svc.eta === "On time") return '<span class="badge ontime">On time</span>';
+  if(svc.eta && /^\d{2}:\d{2}$/.test(svc.eta) && svc.eta !== svc.sta) return '<span class="badge delayed">Delayed</span>';
+  if(svc.eta === "Delayed") return '<span class="badge delayed">Delayed</span>';
+  return '<span class="badge ontime">On time</span>';
+}
+
+function originName(svc){
+  return (svc.origin && svc.origin[0] && svc.origin[0].locationName) || "-";
+}
+
+function destinationName(svc){
+  return (svc.destination && svc.destination[0] && svc.destination[0].locationName) || "-";
+}
+
+function servicePrefix(id){
+  const m = /^\d+/.exec(id || "");
+  return m ? m[0] : null;
+}
+
+// Darwin service IDs look like "160105BATHSPA_" on a departures board and
+// "160105BRSTLTM_" for the same physical train on the arrivals board at the
+// other end — same leading numeric ID, different station suffix. Join on
+// that numeric prefix so each service carries both a real departure (std/etd)
+// and a real arrival (sta/eta) time.
+function mergeBoards(depServices, arrServices){
+  const arrByPrefix = new Map();
+  arrServices.forEach(s => {
+    const p = servicePrefix(s.serviceID);
+    if(p) arrByPrefix.set(p, s);
+  });
+  return depServices.map(dep => {
+    const p = servicePrefix(dep.serviceID);
+    const arr = p ? arrByPrefix.get(p) : null;
+    return {
+      std: dep.std, etd: dep.etd,
+      sta: arr ? arr.sta : null, eta: arr ? arr.eta : null,
+      platform: dep.platform,
+      operator: dep.operator || (arr && arr.operator),
+      origin: dep.origin || (arr && arr.origin),
+      destination: dep.destination || (arr && arr.destination),
+      delayReason: dep.delayReason || (arr && arr.delayReason),
+      isCancelled: !!(dep.isCancelled || (arr && arr.isCancelled)),
+    };
+  });
+}
+
+async function loadLeg(legEl){
+  const from = legEl.dataset.from, to = legEl.dataset.to;
+  const body = legEl.querySelector(".body");
+  try{
+    const [depRes, arrRes] = await Promise.all([
+      fetch(`${API_BASE}/departures/${from}/to/${to}/${NUM_ROWS}`),
+      fetch(`${API_BASE}/arrivals/${to}/from/${from}/${NUM_ROWS}`)
+    ]);
+    if(!depRes.ok) throw new Error(`HTTP ${depRes.status}`);
+    if(!arrRes.ok) throw new Error(`HTTP ${arrRes.status}`);
+    const depData = await depRes.json();
+    const arrData = await arrRes.json();
+    const services = mergeBoards(depData.trainServices || [], arrData.trainServices || []);
+
+    if(services.length === 0){
+      body.innerHTML = `<div class="error">No services currently listed for this leg. The board may be quiet right now — try refreshing shortly.</div>`;
+      return;
+    }
+
+    const now = new Date();
+    const nowMin = now.getHours()*60 + now.getMinutes();
+
+    const enriched = services.map(s => {
+      const eff = effectiveArrival(s);
+      let mins = eff.minutes;
+      if(mins !== null){
+        // handle services whose time has rolled past midnight relative to "now"
+        if(mins < nowMin - 360) mins += 24*60;
+      }
+      return { svc: s, sortMinutes: mins === null ? Infinity : mins };
+    });
+
+    const runningOnly = enriched.filter(e => !e.svc.isCancelled && e.sortMinutes !== Infinity);
+    runningOnly.sort((a,b) => a.sortMinutes - b.sortMinutes);
+    const best = runningOnly[0];
+
+    let html = "";
+
+    const nrcc = [...(depData.nrccMessages || []), ...(arrData.nrccMessages || [])]
+      .map(m => m.value || m);
+    const nrccUnique = [...new Set(nrcc)];
+    if(nrccUnique.length){
+      html += `<div class="nrcc">${nrccUnique.join("<br>")}</div>`;
+    }
+
+    if(best){
+      const s = best.svc;
+      const etaIsRealTime = s.eta && /^\d{2}:\d{2}$/.test(s.eta);
+      const etaUnknownDelay = s.eta && !etaIsRealTime && s.eta !== "On time"; // e.g. "Delayed" with no revised time yet
+      const delayed = s.eta && s.eta !== "On time" && s.eta !== s.sta;
+      html += `
+        <div class="best">
+          <div class="times">
+            <span class="label">Departs ${from === "BTH" ? "Bath" : from === "BRI" ? "Bristol" : "Taunton"}</span>
+            <span class="value ${s.etd === "On time" || s.etd === s.std ? "ontime" : "delayed"}">${s.std || "-"}${s.etd && s.etd !== s.std && s.etd !== "On time" ? ` <small>(${s.etd})</small>` : ""}</span>
+          </div>
+          <div class="times">
+            <span class="label">Arrives ${to === "BRI" ? "Bristol" : to === "TAU" ? "Taunton" : "Exeter"}</span>
+            <span class="value ${delayed ? "delayed" : "ontime"}">${etaUnknownDelay ? "~" : ""}${etaIsRealTime ? s.eta : s.sta || "-"}</span>
+          </div>
+          ${etaUnknownDelay ? `<div class="why" style="grid-column:1/-1">National Rail hasn't published a revised arrival time for this one yet — shown against the original schedule.</div>` : ""}
+          <div class="meta">
+            <div><b>${s.operator || "Unknown operator"}</b> ${statusBadge(s)}</div>
+            <div>From ${originName(s)}${s.platform ? ` · Platform ${s.platform}` : ""}</div>
+            <div>Terminates at <b>${destinationName(s)}</b></div>
+            ${s.delayReason ? `<div class="why">⚠ ${s.delayReason}</div>` : ""}
+          </div>
+        </div>`;
+    } else {
+      html += `<div class="error">All upcoming services on this leg are cancelled or have no arrival estimate right now.</div>`;
+    }
+
+    html += `<details><summary>Show other upcoming services (${enriched.length})</summary><table><thead><tr><th>Sched. arr.</th><th>Est. arr.</th><th>From</th><th>Operator</th><th>Status</th></tr></thead><tbody>`;
+    enriched.slice().sort((a,b)=>a.sortMinutes-b.sortMinutes).forEach(e => {
+      const s = e.svc;
+      const isWinner = best && s === best.svc;
+      html += `<tr class="${s.isCancelled ? "cancelled" : ""} ${isWinner ? "winner" : ""}">
+        <td>${s.sta || "-"}</td>
+        <td>${fmtEta(s)}</td>
+        <td>${originName(s)}</td>
+        <td>${s.operator || "-"}</td>
+        <td>${statusBadge(s)}</td>
+      </tr>`;
+    });
+    html += `</tbody></table></details>`;
+
+    body.innerHTML = html;
+  } catch(err){
+    body.innerHTML = `<div class="error">Couldn't load live data for this leg (${err.message}). The free data proxy may be temporarily unavailable — try refreshing.</div>`;
+  }
+}
+
+async function loadAll(){
+  const btn = document.getElementById("refreshBtn");
+  const updated = document.getElementById("lastUpdated");
+  btn.disabled = true;
+  const legs = Array.from(document.querySelectorAll(".leg"));
+  await Promise.all(legs.map(loadLeg));
+  updated.textContent = "Last updated " + new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+  btn.disabled = false;
+}
+
+document.getElementById("refreshBtn").addEventListener("click", loadAll);
+loadAll();
+setInterval(loadAll, REFRESH_MS);
+</script>
+</body>
+</html>
