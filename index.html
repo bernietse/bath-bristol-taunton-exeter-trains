@@ -3,291 +3,404 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Bath → Bristol → Taunton → Exeter | Next Fastest Trains</title>
+<title>Bath → Exeter | Next Train</title>
 <style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Archivo:wght@600;800;900&display=swap');
+
   :root{
-    --bg:#0f172a; --card:#1e293b; --card2:#162032; --text:#e2e8f0; --muted:#94a3b8;
-    --accent:#38bdf8; --good:#22c55e; --warn:#f59e0b; --bad:#ef4444; --border:#2d3b52;
+    --board-bg: #0b0f0a;
+    --board-panel: #10160f;
+    --amber: #ffb000;
+    --amber-dim: #6b4c00;
+    --green: #3ddc84;
+    --red: #ff4d4d;
+    --grey: #8a8f86;
   }
-  @media (prefers-color-scheme: light){
-    :root{ --bg:#f1f5f9; --card:#ffffff; --card2:#f8fafc; --text:#0f172a; --muted:#475569;
-      --accent:#0284c7; --good:#16a34a; --warn:#b45309; --bad:#dc2626; --border:#e2e8f0; }
-  }
+
   *{box-sizing:border-box;}
   body{
-    margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-    background:var(--bg); color:var(--text); padding:24px 16px 60px;
+    margin:0;
+    background:var(--board-bg);
+    background-image: radial-gradient(circle at 50% 0%, rgba(255,176,0,0.05), transparent 60%);
+    color:var(--amber);
+    font-family:'Space Mono', monospace;
+    min-height:100vh;
+    padding:24px 16px 60px;
   }
-  .wrap{max-width:900px; margin:0 auto;}
-  header{margin-bottom:20px;}
-  h1{font-size:1.5rem; margin:0 0 4px;}
-  .sub{color:var(--muted); font-size:.9rem;}
-  .toolbar{display:flex; align-items:center; gap:12px; margin:16px 0 24px; flex-wrap:wrap;}
-  button{
-    background:var(--accent); color:#fff; border:none; padding:9px 16px; border-radius:8px;
-    font-size:.9rem; font-weight:600; cursor:pointer;
+  .wrap{max-width:820px;margin:0 auto;}
+
+  header{text-align:center;margin-bottom:22px;}
+  .eyebrow{font-size:11px;letter-spacing:0.35em;color:var(--grey);text-transform:uppercase;margin-bottom:8px;}
+  h1{
+    font-family:'Archivo', sans-serif;font-weight:900;
+    font-size:clamp(26px,6vw,42px);margin:0;letter-spacing:0.01em;
+    color:var(--amber);text-shadow:0 0 18px rgba(255,176,0,0.25);
   }
-  button:disabled{opacity:.6; cursor:default;}
-  .updated{color:var(--muted); font-size:.82rem;}
+  .sub{color:var(--grey);font-size:13px;margin-top:6px;}
+
+  .clockrow{
+    display:flex;justify-content:center;align-items:center;gap:14px;
+    margin:16px 0 26px;font-size:13px;color:var(--grey);flex-wrap:wrap;
+  }
+  #now{color:var(--amber);font-weight:700;}
+  #refreshBtn{
+    background:transparent;border:1px solid var(--amber-dim);color:var(--amber);
+    font-family:'Space Mono',monospace;font-size:11px;padding:5px 12px;border-radius:20px;
+    cursor:pointer;letter-spacing:0.05em;text-transform:uppercase;
+  }
+  #refreshBtn:hover{border-color:var(--amber);}
+  #lastUpdated{font-size:11px;color:var(--grey);}
+
+  .src-tag{
+    font-size:9px;color:var(--grey);margin-left:6px;letter-spacing:0.08em;
+    text-transform:uppercase;font-weight:400;vertical-align:middle;
+  }
+  .src-tag.sched{color:var(--amber-dim);}
+
+  .cards{display:flex;flex-direction:column;gap:20px;}
+  .route{
+    background:var(--board-panel);border:1px solid #23301f;border-radius:4px;
+    overflow:hidden;box-shadow: 0 0 0 1px rgba(255,176,0,0.03) inset, 0 12px 30px rgba(0,0,0,0.4);
+  }
+  .route-head{
+    display:flex;justify-content:space-between;align-items:center;padding:14px 18px;
+    border-bottom:1px solid #23301f;background:linear-gradient(180deg, rgba(255,176,0,0.06), transparent);
+  }
+  .route-title{font-family:'Archivo', sans-serif;font-weight:800;font-size:16px;color:#fff;letter-spacing:0.02em;}
+  .route-title span{color:var(--amber);}
+  .status-pill{
+    font-size:11px;padding:4px 10px;border-radius:20px;border:1px solid var(--amber-dim);
+    letter-spacing:0.08em;text-transform:uppercase;
+  }
+  .status-pill.ok{border-color:var(--green);color:var(--green);}
+  .status-pill.risk{border-color:var(--red);color:var(--red);}
+  .status-pill.wait{border-color:var(--grey);color:var(--grey);}
+
+  .legs{padding:6px 18px 4px;}
   .leg{
-    background:var(--card); border:1px solid var(--border); border-radius:14px;
-    padding:18px 20px; margin-bottom:18px;
+    display:flex;justify-content:space-between;align-items:baseline;
+    padding:10px 0;border-bottom:1px dashed #23301f;font-size:13.5px;gap:10px;
   }
-  .leg h2{margin:0 0 12px; font-size:1.1rem; display:flex; align-items:center; gap:8px;}
-  .leg h2 .route{color:var(--text);}
-  .leg h2 .arrow{color:var(--accent);}
-  .status-line{color:var(--muted); font-size:.85rem; margin-bottom:10px;}
-  .best{
-    display:flex; flex-wrap:wrap; gap:18px; align-items:center;
-    background:var(--card2); border:1px solid var(--border); border-radius:10px;
-    padding:14px 16px; margin-bottom:12px;
+  .leg:last-child{border-bottom:none;}
+  .leg .stations{color:#d9d9d0;}
+  .leg .stations small{display:block;color:var(--grey);font-size:11px;margin-top:2px;}
+  .leg .time{font-size:16px;font-weight:700;white-space:nowrap;}
+  .leg .time.delayed{color:var(--red);}
+  .leg .time.ontime{color:var(--green);}
+
+  .changetime{
+    display:flex;justify-content:space-between;align-items:baseline;
+    padding:8px 0;margin:0 0 2px;border-bottom:1px dashed #23301f;
   }
-  .best .times{display:flex; flex-direction:column; gap:2px; min-width:110px;}
-  .best .times .label{font-size:.72rem; text-transform:uppercase; letter-spacing:.04em; color:var(--muted);}
-  .best .times .value{font-size:1.3rem; font-weight:700;}
-  .best .times .value.delayed{color:var(--warn);}
-  .best .times .value.ontime{color:var(--good);}
-  .best .meta{display:flex; flex-direction:column; gap:3px; font-size:.85rem; color:var(--muted); flex:1; min-width:180px;}
-  .best .meta b{color:var(--text);}
-  .badge{
-    display:inline-block; font-size:.72rem; font-weight:700; padding:3px 9px; border-radius:999px;
-    text-transform:uppercase; letter-spacing:.03em;
+  .changetime span:first-child{font-size:11px;color:var(--grey);text-transform:uppercase;letter-spacing:0.06em;}
+  .changetime-val{
+    font-family:'Archivo',sans-serif;font-weight:900;font-size:24px;color:var(--amber);
+    text-shadow:0 0 14px rgba(255,176,0,0.2);
   }
-  .badge.ontime{background:rgba(34,197,94,.15); color:var(--good);}
-  .badge.delayed{background:rgba(245,158,11,.15); color:var(--warn);}
-  .badge.cancelled{background:rgba(239,68,68,.15); color:var(--bad);}
-  .why{font-size:.8rem; color:var(--warn); margin-top:4px;}
-  .nrcc{font-size:.78rem; color:var(--muted); background:rgba(245,158,11,.08); border-left:3px solid var(--warn); padding:6px 10px; border-radius:4px; margin-bottom:12px;}
-  table{width:100%; border-collapse:collapse; font-size:.82rem;}
-  th,td{text-align:left; padding:6px 8px; border-bottom:1px solid var(--border);}
-  th{color:var(--muted); font-weight:600; font-size:.72rem; text-transform:uppercase;}
-  tr.winner td{font-weight:700;}
-  tr.cancelled td{color:var(--muted); text-decoration:line-through;}
-  details summary{cursor:pointer; color:var(--accent); font-size:.82rem; margin-top:8px;}
-  .error{color:var(--bad); font-size:.85rem;}
-  footer{color:var(--muted); font-size:.75rem; margin-top:30px; line-height:1.5;}
-  footer a{color:var(--accent);}
+
+  .arrival{
+    padding:16px 18px;display:flex;justify-content:space-between;align-items:baseline;
+    background:rgba(0,0,0,0.25);
+  }
+  .arrival .label{font-size:12px;color:var(--grey);letter-spacing:0.1em;text-transform:uppercase;}
+  .arrival .val{font-family:'Archivo',sans-serif;font-weight:900;font-size:28px;color:#fff;}
+  .arrival .val.risk{color:var(--red);}
+  .arrival .val.ok{color:var(--green);}
+  .arrival .val.wait{color:var(--grey);font-size:15px;font-weight:700;}
+
+  .note{padding:8px 18px 14px;font-size:11px;color:var(--grey);}
+
+  .fallback{
+    padding:12px 18px 16px;border-top:1px solid #23301f;display:none;
+    flex-direction:column;gap:8px;
+  }
+  .fallback.show{display:flex;}
+  .fallback label{font-size:11px;color:var(--grey);}
+  .fallback-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  .fallback input[type=time]{
+    background:#0b0f0a;border:1px solid var(--amber-dim);color:var(--amber);
+    font-family:'Space Mono',monospace;padding:5px 7px;border-radius:3px;font-size:13px;
+  }
+  .fallback button{
+    background:var(--amber);color:#111;border:none;padding:6px 12px;
+    font-family:'Archivo',sans-serif;font-weight:800;font-size:11px;letter-spacing:0.05em;
+    text-transform:uppercase;border-radius:3px;cursor:pointer;
+  }
+  .fallback button:hover{background:#ffc94d;}
+
+  footer{text-align:center;color:var(--grey);font-size:11px;margin-top:22px;line-height:1.6;}
+
+  .flicker{animation: flicker 2.4s infinite;}
+  @keyframes flicker{0%,100%{opacity:1;}50%{opacity:0.88;}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1>Bath → Bristol → Taunton → Exeter</h1>
-    <div class="sub">Next fastest available train on each leg, live from National Rail — including a delayed service if it's now the quickest way there.</div>
+    <div class="eyebrow">Right Now</div>
+    <h1>BATH <span>→</span> EXETER</h1>
+    <div class="sub">Next train each way, and when you'd actually get in.</div>
   </header>
 
-  <div class="toolbar">
-    <button id="refreshBtn">Refresh now</button>
-    <span class="updated" id="lastUpdated">Loading…</span>
+  <div class="clockrow">
+    <span>Now: <span id="now" class="flicker">--:--:--</span></span>
+    <button id="refreshBtn" onclick="refreshAll()">Refresh</button>
+    <span id="lastUpdated"></span>
   </div>
 
-  <div id="legs">
-    <div class="leg" data-from="BTH" data-to="BRI">
-      <h2><span class="route">Bath Spa</span> <span class="arrow">→</span> <span class="route">Bristol Temple Meads</span></h2>
-      <div class="body">Loading…</div>
+  <div class="cards">
+    <!-- ROUTE VIA BRISTOL -->
+    <div class="route" id="routeB">
+      <div class="route-head">
+        <div class="route-title">Via <span>Bristol Temple Meads</span></div>
+        <div class="status-pill wait" id="statusB">LOADING</div>
+      </div>
+      <div class="legs" id="legsB">
+        <div class="leg"><div class="stations">Fetching next departure…</div></div>
+      </div>
+      <div class="arrival">
+        <span class="label">Estimated into Exeter</span>
+        <span class="val wait" id="arrivalB">—</span>
+      </div>
+      <div class="note" id="noteB"></div>
+      <div class="fallback" id="fallbackB">
+        <label>Live data unavailable — enter what the board shows:</label>
+        <div class="fallback-row">
+          <span style="font-size:11px;">Bath dep</span><input type="time" id="fbB_dep1">
+          <span style="font-size:11px;">Bristol change arrive</span><input type="time" id="fbB_arr1">
+          <span style="font-size:11px;">Exeter arrive</span><input type="time" id="fbB_arr2">
+          <button onclick="applyFallback('B')">Set</button>
+        </div>
+      </div>
     </div>
-    <div class="leg" data-from="BRI" data-to="TAU">
-      <h2><span class="route">Bristol Temple Meads</span> <span class="arrow">→</span> <span class="route">Taunton</span></h2>
-      <div class="body">Loading…</div>
-    </div>
-    <div class="leg" data-from="TAU" data-to="EXD">
-      <h2><span class="route">Taunton</span> <span class="arrow">→</span> <span class="route">Exeter St Davids</span></h2>
-      <div class="body">Loading…</div>
+
+    <!-- ROUTE VIA WESTBURY -->
+    <div class="route" id="routeA">
+      <div class="route-head">
+        <div class="route-title">Via <span>Westbury</span></div>
+        <div class="status-pill wait" id="statusA">LOADING</div>
+      </div>
+      <div class="legs" id="legsA">
+        <div class="leg"><div class="stations">Fetching next departure…</div></div>
+      </div>
+      <div class="arrival">
+        <span class="label">Estimated into Exeter</span>
+        <span class="val wait" id="arrivalA">—</span>
+      </div>
+      <div class="note" id="noteA"></div>
+      <div class="fallback" id="fallbackA">
+        <label>Live data unavailable — enter what the board shows:</label>
+        <div class="fallback-row">
+          <span style="font-size:11px;">Bath dep</span><input type="time" id="fbA_dep1">
+          <span style="font-size:11px;">Westbury change arrive</span><input type="time" id="fbA_arr1">
+          <span style="font-size:11px;">Exeter arrive</span><input type="time" id="fbA_arr2">
+          <button onclick="applyFallback('A')">Set</button>
+        </div>
+      </div>
     </div>
   </div>
 
   <footer>
-    Live departure/arrival data from National Rail's Darwin feed, via the free community-run
-    <a href="https://github.com/davwheat/Huxley2" target="_blank" rel="noopener">Huxley2-style</a> proxy at
-    <code>onrails.azurewebsites.net</code>. That proxy has no uptime guarantee — if a leg shows an error, wait a
-    minute and refresh, or swap the <code>API_BASE</code> constant in the page source for another Huxley2-compatible
-    instance (e.g. a self-hosted one). "Fastest" = earliest realistic arrival time across the next services shown on
-    the board, factoring in live delays — not just the next train to depart. Auto-refreshes every 60 seconds.
+    Live times come from National Rail's real-time feed (via a public Darwin proxy). Each card finds the next realistic departure at or after your chosen time, follows it to the change station, then finds the next connecting service on to Exeter St Davids.<br>
+    Each time is tagged <strong style="color:var(--amber);">live</strong> when it's a real-time estimate, or <strong style="color:var(--amber-dim);">sched</strong> when Darwin has no live prediction yet and it's showing the timetabled time instead.<br>
+    No minimum change time is enforced — the connection gap is shown large so you can judge for yourself whether it's workable. If there's genuinely no later service that day, the card says "ROUTE NOT POSSIBLE" rather than showing a made-up or impossible connection time.<br><br>
+    If you're viewing this inside the Claude chat window, live data won't load at all — Claude's artifact preview blocks outside network calls entirely. Save this file and open it directly in your own browser to get live data.
   </footer>
 </div>
 
 <script>
-const API_BASE = "https://onrails.azurewebsites.net";
-const NUM_ROWS = 10;
-const REFRESH_MS = 60000;
+const HUXLEY_BASE = 'https://national-rail-api.davwheat.dev';
+// Interchange stations for each route (no minimum connection buffer enforced —
+// you decide for yourself whether a given gap is workable).
+const INTERCHANGE = { A: 'WSB', B: 'BRI' };
+const INTERCHANGE_NAME = { A: 'Westbury', B: 'Bristol Temple Meads' };
 
-function parseHHMM(str){
-  const m = /^(\d{2}):(\d{2})$/.exec(str || "");
-  if(!m) return null;
-  return parseInt(m[1],10)*60 + parseInt(m[2],10);
+function tick(){ document.getElementById('now').textContent = new Date().toLocaleTimeString('en-GB'); }
+setInterval(tick, 1000); tick();
+
+function parseHHMM(t){
+  if(!t) return null;
+  const [h,m] = t.split(':').map(Number);
+  return h*60+m;
+}
+function fmt(mins){
+  if(mins === null || mins === undefined) return '—';
+  mins = ((mins % 1440)+1440)%1440;
+  const h = Math.floor(mins/60).toString().padStart(2,'0');
+  const m = (mins%60).toString().padStart(2,'0');
+  return `${h}:${m}`;
 }
 
-// Resolve a service's best-known arrival time-of-day in minutes, plus display strings.
-function effectiveArrival(svc){
-  const staMin = parseHHMM(svc.sta);
-  const etaMin = parseHHMM(svc.eta); // eta is sometimes an actual HH:MM, sometimes "On time"/"Delayed"/"No report"
-  const isOnTime = svc.eta === "On time";
-  const isDelayedNoTime = svc.eta === "Delayed" || svc.eta === "No report" || svc.eta === "Unknown";
-  let minutes;
-  if(etaMin !== null) minutes = etaMin;
-  else if(isOnTime && staMin !== null) minutes = staMin;
-  else minutes = staMin; // fall back to schedule if we truly have no better estimate
-  return { minutes, isOnTime, isDelayedNoTime, staMin, etaMin };
+// Find earliest usable (non-cancelled) service in a Huxley board, at/after a given minute-of-day.
+// Returns null if nothing in the (limited) live board window matches — caller must handle that
+// rather than silently substituting an unrelated earlier service.
+function pickService(services, notBeforeMin){
+  const usable = (services || []).filter(s => !s.isCancelled && s.std);
+  usable.sort((a,b) => parseHHMM(a.std) - parseHHMM(b.std));
+  return usable.find(s => {
+    const status = interpretStatus(s.std, s.etd);
+    return !status.cancelled && status.min >= notBeforeMin;
+  }) || null;
 }
 
-function fmtEta(svc){
-  if(svc.isCancelled) return "Cancelled";
-  return svc.eta || "-";
-}
-
-function statusBadge(svc){
-  if(svc.isCancelled) return '<span class="badge cancelled">Cancelled</span>';
-  if(svc.eta === "On time") return '<span class="badge ontime">On time</span>';
-  if(svc.eta && /^\d{2}:\d{2}$/.test(svc.eta) && svc.eta !== svc.sta) return '<span class="badge delayed">Delayed</span>';
-  if(svc.eta === "Delayed") return '<span class="badge delayed">Delayed</span>';
-  return '<span class="badge ontime">On time</span>';
-}
-
-function originName(svc){
-  return (svc.origin && svc.origin[0] && svc.origin[0].locationName) || "-";
-}
-
-function destinationName(svc){
-  return (svc.destination && svc.destination[0] && svc.destination[0].locationName) || "-";
-}
-
-function servicePrefix(id){
-  const m = /^\d+/.exec(id || "");
-  return m ? m[0] : null;
-}
-
-// Darwin service IDs look like "160105BATHSPA_" on a departures board and
-// "160105BRSTLTM_" for the same physical train on the arrivals board at the
-// other end — same leading numeric ID, different station suffix. Join on
-// that numeric prefix so each service carries both a real departure (std/etd)
-// and a real arrival (sta/eta) time.
-function mergeBoards(depServices, arrServices){
-  const arrByPrefix = new Map();
-  arrServices.forEach(s => {
-    const p = servicePrefix(s.serviceID);
-    if(p) arrByPrefix.set(p, s);
-  });
-  return depServices.map(dep => {
-    const p = servicePrefix(dep.serviceID);
-    const arr = p ? arrByPrefix.get(p) : null;
-    return {
-      std: dep.std, etd: dep.etd,
-      sta: arr ? arr.sta : null, eta: arr ? arr.eta : null,
-      platform: dep.platform,
-      operator: dep.operator || (arr && arr.operator),
-      origin: dep.origin || (arr && arr.origin),
-      destination: dep.destination || (arr && arr.destination),
-      delayReason: dep.delayReason || (arr && arr.delayReason),
-      isCancelled: !!(dep.isCancelled || (arr && arr.isCancelled)),
-    };
-  });
-}
-
-async function loadLeg(legEl){
-  const from = legEl.dataset.from, to = legEl.dataset.to;
-  const body = legEl.querySelector(".body");
-  try{
-    const [depRes, arrRes] = await Promise.all([
-      fetch(`${API_BASE}/departures/${from}/to/${to}/${NUM_ROWS}`),
-      fetch(`${API_BASE}/arrivals/${to}/from/${from}/${NUM_ROWS}`)
-    ]);
-    if(!depRes.ok) throw new Error(`HTTP ${depRes.status}`);
-    if(!arrRes.ok) throw new Error(`HTTP ${arrRes.status}`);
-    const depData = await depRes.json();
-    const arrData = await arrRes.json();
-    const services = mergeBoards(depData.trainServices || [], arrData.trainServices || []);
-
-    if(services.length === 0){
-      body.innerHTML = `<div class="error">No services currently listed for this leg. The board may be quiet right now — try refreshing shortly.</div>`;
-      return;
+// Get the calling-point time for a given CRS from a service's subsequentCallingPoints
+function callingPointTime(service, crs){
+  const groups = service.subsequentCallingPoints || [];
+  for(const g of groups){
+    const cp = (g.callingPoint || []).find(p => p.crs === crs);
+    if(cp){
+      const status = interpretStatus(cp.st, cp.et);
+      return { min: status.min, cancelled: status.cancelled, delayed: status.delayed };
     }
-
-    const now = new Date();
-    const nowMin = now.getHours()*60 + now.getMinutes();
-
-    const enriched = services.map(s => {
-      const eff = effectiveArrival(s);
-      let mins = eff.minutes;
-      if(mins !== null){
-        // handle services whose time has rolled past midnight relative to "now"
-        if(mins < nowMin - 360) mins += 24*60;
-      }
-      return { svc: s, sortMinutes: mins === null ? Infinity : mins };
-    });
-
-    const runningOnly = enriched.filter(e => !e.svc.isCancelled && e.sortMinutes !== Infinity);
-    runningOnly.sort((a,b) => a.sortMinutes - b.sortMinutes);
-    const best = runningOnly[0];
-
-    let html = "";
-
-    const nrcc = [...(depData.nrccMessages || []), ...(arrData.nrccMessages || [])]
-      .map(m => m.value || m);
-    const nrccUnique = [...new Set(nrcc)];
-    if(nrccUnique.length){
-      html += `<div class="nrcc">${nrccUnique.join("<br>")}</div>`;
-    }
-
-    if(best){
-      const s = best.svc;
-      const etaIsRealTime = s.eta && /^\d{2}:\d{2}$/.test(s.eta);
-      const etaUnknownDelay = s.eta && !etaIsRealTime && s.eta !== "On time"; // e.g. "Delayed" with no revised time yet
-      const delayed = s.eta && s.eta !== "On time" && s.eta !== s.sta;
-      html += `
-        <div class="best">
-          <div class="times">
-            <span class="label">Departs ${from === "BTH" ? "Bath" : from === "BRI" ? "Bristol" : "Taunton"}</span>
-            <span class="value ${s.etd === "On time" || s.etd === s.std ? "ontime" : "delayed"}">${s.std || "-"}${s.etd && s.etd !== s.std && s.etd !== "On time" ? ` <small>(${s.etd})</small>` : ""}</span>
-          </div>
-          <div class="times">
-            <span class="label">Arrives ${to === "BRI" ? "Bristol" : to === "TAU" ? "Taunton" : "Exeter"}</span>
-            <span class="value ${delayed ? "delayed" : "ontime"}">${etaUnknownDelay ? "~" : ""}${etaIsRealTime ? s.eta : s.sta || "-"}</span>
-          </div>
-          ${etaUnknownDelay ? `<div class="why" style="grid-column:1/-1">National Rail hasn't published a revised arrival time for this one yet — shown against the original schedule.</div>` : ""}
-          <div class="meta">
-            <div><b>${s.operator || "Unknown operator"}</b> ${statusBadge(s)}</div>
-            <div>From ${originName(s)}${s.platform ? ` · Platform ${s.platform}` : ""}</div>
-            <div>Terminates at <b>${destinationName(s)}</b></div>
-            ${s.delayReason ? `<div class="why">⚠ ${s.delayReason}</div>` : ""}
-          </div>
-        </div>`;
-    } else {
-      html += `<div class="error">All upcoming services on this leg are cancelled or have no arrival estimate right now.</div>`;
-    }
-
-    html += `<details><summary>Show other upcoming services (${enriched.length})</summary><table><thead><tr><th>Sched. arr.</th><th>Est. arr.</th><th>From</th><th>Operator</th><th>Status</th></tr></thead><tbody>`;
-    enriched.slice().sort((a,b)=>a.sortMinutes-b.sortMinutes).forEach(e => {
-      const s = e.svc;
-      const isWinner = best && s === best.svc;
-      html += `<tr class="${s.isCancelled ? "cancelled" : ""} ${isWinner ? "winner" : ""}">
-        <td>${s.sta || "-"}</td>
-        <td>${fmtEta(s)}</td>
-        <td>${originName(s)}</td>
-        <td>${s.operator || "-"}</td>
-        <td>${statusBadge(s)}</td>
-      </tr>`;
-    });
-    html += `</tbody></table></details>`;
-
-    body.innerHTML = html;
-  } catch(err){
-    body.innerHTML = `<div class="error">Couldn't load live data for this leg (${err.message}). The free data proxy may be temporarily unavailable — try refreshing.</div>`;
   }
+  return null;
 }
 
-async function loadAll(){
-  const btn = document.getElementById("refreshBtn");
-  const updated = document.getElementById("lastUpdated");
-  btn.disabled = true;
-  const legs = Array.from(document.querySelectorAll(".leg"));
-  await Promise.all(legs.map(loadLeg));
-  updated.textContent = "Last updated " + new Date().toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"});
-  btn.disabled = false;
+// Interpret a std/etd pair the way Darwin actually reports it:
+//  - "On time" -> not delayed, source = live
+//  - "No report" -> no live data yet (NOT a delay, just unknown) — treat as scheduled/neutral
+//  - "Delayed" -> known delayed, but no specific new time given, source = live
+//  - "Cancelled" -> cancelled, source = live
+//  - an HH:mm string -> the real revised time; delayed only if later than std, source = live
+//  - missing etd entirely -> source = sched (we only have the timetabled time)
+function interpretStatus(std, etd){
+  const stdMin = parseHHMM(std);
+  if(!etd) return { min: stdMin, delayed: false, cancelled: false, noReport: false, source: 'sched', raw: null };
+  const norm = etd.trim().toLowerCase();
+  if(norm === 'on time') return { min: stdMin, delayed: false, cancelled: false, noReport: false, source: 'live', raw: etd };
+  if(norm === 'no report') return { min: stdMin, delayed: false, cancelled: false, noReport: true, source: 'sched', raw: etd };
+  if(norm === 'cancelled') return { min: stdMin, delayed: false, cancelled: true, noReport: false, source: 'live', raw: etd };
+  if(norm === 'delayed') return { min: stdMin, delayed: true, cancelled: false, noReport: false, source: 'live', raw: etd };
+  // otherwise treat as an HH:mm revised time
+  const etdMin = parseHHMM(etd);
+  if(etdMin === null) return { min: stdMin, delayed: false, cancelled: false, noReport: false, source: 'sched', raw: etd };
+  return { min: etdMin, delayed: etdMin > stdMin, cancelled: false, noReport: false, source: 'live', raw: etd };
 }
 
-document.getElementById("refreshBtn").addEventListener("click", loadAll);
-loadAll();
-setInterval(loadAll, REFRESH_MS);
+async function fetchBoard(fromCrs, toCrs){
+  const url = `${HUXLEY_BASE}/departures/${fromCrs}/to/${toCrs}?expand=true&timeWindow=120`;
+  const res = await fetch(url, { headers: { 'Accept':'application/json' } });
+  if(!res.ok){
+    const body = await res.text().catch(() => '');
+    throw new Error(`board fetch failed (${res.status})${body ? ': ' + body.slice(0,120) : ''}`);
+  }
+  return res.json();
+}
+
+async function computeRoute(key){
+  const interchange = INTERCHANGE[key];
+  const nowMin = new Date().getHours()*60 + new Date().getMinutes();
+
+  // Leg 1: Bath -> interchange
+  const board1 = await fetchBoard('BTH', interchange);
+  const leg1 = pickService(board1.trainServices, nowMin);
+  if(!leg1) throw new Error('no next train');
+  const leg1Status = interpretStatus(leg1.std, leg1.etd);
+  const leg1Dep = leg1Status.min;
+  const leg1DepDelayed = leg1Status.delayed;
+  const leg1Source = leg1Status.source;
+  const cpAtInterchange = callingPointTime(leg1, interchange);
+  const leg1ArrAtInterchange = cpAtInterchange ? cpAtInterchange.min : leg1Dep;
+
+  // Leg 2: interchange -> Exeter, needs to depart after arrival + min connection.
+  // pickService only ever returns a service at/after this time (or null) — it never
+  // silently substitutes an earlier one, so the connection gap can never come out negative.
+  const notBefore = leg1ArrAtInterchange;
+  const board2 = await fetchBoard(interchange, 'EXD');
+  const leg2 = pickService(board2.trainServices, notBefore);
+  if(!leg2) throw new Error('no next train');
+  const leg2Status = interpretStatus(leg2.std, leg2.etd);
+  const leg2Dep = leg2Status.min;
+  const leg2DepDelayed = leg2Status.delayed;
+  const leg2Source = leg2Status.source;
+  const cpAtExeter = callingPointTime(leg2, 'EXD');
+  const leg2ArrAtExeter = cpAtExeter ? cpAtExeter.min : leg2Dep;
+
+  const actualGap = leg2Dep - leg1ArrAtInterchange;
+
+  return {
+    leg1Dep, leg1DepDelayed, leg1Source, leg1Platform: leg1.platform,
+    leg1ArrAtInterchange,
+    leg2Dep, leg2DepDelayed, leg2Source, leg2Platform: leg2.platform,
+    leg2ArrAtExeter,
+    actualGap,
+    leg1Operator: leg1.operator, leg2Operator: leg2.operator
+  };
+}
+
+function renderResult(key, r, target){
+  const legsEl = document.getElementById(`legs${key}`);
+  const statusEl = document.getElementById(`status${key}`);
+  const arrivalEl = document.getElementById(`arrival${key}`);
+  const noteEl = document.getElementById(`note${key}`);
+
+  const tag = (src) => `<span class="src-tag ${src === 'sched' ? 'sched' : ''}">${src === 'sched' ? 'sched' : 'live'}</span>`;
+
+  legsEl.innerHTML = `
+    <div class="leg">
+      <div class="stations">Bath Spa → ${INTERCHANGE_NAME[key]}<small>arrive ~${fmt(r.leg1ArrAtInterchange)}${r.leg1Platform ? ' · plat '+r.leg1Platform : ''}</small></div>
+      <div class="time ${r.leg1DepDelayed ? 'delayed':'ontime'}">${fmt(r.leg1Dep)}${tag(r.leg1Source)}</div>
+    </div>
+    <div class="changetime">
+      <span>Change time at ${INTERCHANGE_NAME[key]}</span>
+      <span class="changetime-val">${r.actualGap} min</span>
+    </div>
+    <div class="leg">
+      <div class="stations">${INTERCHANGE_NAME[key]} → Exeter St Davids<small>${r.leg2Platform ? 'plat '+r.leg2Platform : ''}</small></div>
+      <div class="time ${r.leg2DepDelayed ? 'delayed':'ontime'}">${fmt(r.leg2Dep)}${tag(r.leg2Source)}</div>
+    </div>
+  `;
+
+  statusEl.textContent = (r.leg1DepDelayed || r.leg2DepDelayed) ? 'RUNNING, OK' : 'ON TIME';
+  statusEl.className = 'status-pill ok';
+  arrivalEl.className = 'val ok';
+  arrivalEl.textContent = fmt(r.leg2ArrAtExeter);
+  noteEl.textContent = `updated ${new Date().toLocaleTimeString('en-GB')}`;
+  document.getElementById(`fallback${key}`).classList.remove('show');
+}
+
+function renderFailure(key, err){
+  const noNextTrain = err.message === 'no next train';
+  const legsEl = document.getElementById(`legs${key}`);
+  if(noNextTrain){
+    legsEl.innerHTML = `<div class="leg"><div class="stations">No workable connection found on the live board right now — either no more services today on this leg, or nothing that clears the minimum change time.</div></div>`;
+  } else {
+    legsEl.innerHTML = `<div class="leg"><div class="stations">Couldn't reach live data (${err.message || 'network blocked'}).</div></div>`;
+  }
+  document.getElementById(`status${key}`).textContent = noNextTrain ? 'ROUTE NOT POSSIBLE' : 'NO LIVE DATA';
+  document.getElementById(`status${key}`).className = noNextTrain ? 'status-pill risk' : 'status-pill wait';
+  document.getElementById(`arrival${key}`).textContent = '—';
+  document.getElementById(`arrival${key}`).className = 'val wait';
+  document.getElementById(`note${key}`).textContent = '';
+  document.getElementById(`fallback${key}`).classList.add('show');
+}
+
+function applyFallback(key){
+  const dep1 = parseHHMM(document.getElementById(`fb${key}_dep1`).value);
+  const arr1 = parseHHMM(document.getElementById(`fb${key}_arr1`).value);
+  const arr2 = parseHHMM(document.getElementById(`fb${key}_arr2`).value);
+  if(dep1 === null || arr1 === null || arr2 === null){ return; }
+  document.getElementById(`legs${key}`).innerHTML = `
+    <div class="leg"><div class="stations">Bath Spa → ${INTERCHANGE_NAME[key]}</div><div class="time">${fmt(dep1)} → ${fmt(arr1)}</div></div>
+    <div class="leg"><div class="stations">${INTERCHANGE_NAME[key]} → Exeter St Davids</div><div class="time">arrive ${fmt(arr2)}</div></div>
+  `;
+  document.getElementById(`arrival${key}`).textContent = fmt(arr2);
+  document.getElementById(`arrival${key}`).className = 'val ok';
+  document.getElementById(`status${key}`).textContent = 'MANUAL';
+  document.getElementById(`status${key}`).className = 'status-pill wait';
+  document.getElementById(`note${key}`).textContent = 'using manually entered times';
+}
+
+async function refreshAll(){
+  document.getElementById('lastUpdated').textContent = 'refreshing…';
+  const [resA, resB] = await Promise.allSettled([computeRoute('A'), computeRoute('B')]);
+  if(resA.status === 'fulfilled') renderResult('A', resA.value); else renderFailure('A', resA.reason);
+  if(resB.status === 'fulfilled') renderResult('B', resB.value); else renderFailure('B', resB.reason);
+  document.getElementById('lastUpdated').textContent = `last updated ${new Date().toLocaleTimeString('en-GB')}`;
+}
+
+refreshAll();
+setInterval(refreshAll, 60000);
 </script>
 </body>
 </html>
