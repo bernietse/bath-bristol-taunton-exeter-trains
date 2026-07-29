@@ -78,15 +78,48 @@
 
   .legs{padding:6px 18px 4px;}
   .leg{
-    display:flex;justify-content:space-between;align-items:baseline;
-    padding:10px 0;border-bottom:1px dashed #23301f;font-size:13.5px;gap:10px;
+    display:flex;justify-content:space-between;align-items:center;
+    padding:10px 0;border-bottom:1px dashed #23301f;font-size:13.5px;gap:14px;
   }
   .leg:last-child{border-bottom:none;}
-  .leg .stations{color:#d9d9d0;}
+  .leg .stations{color:#d9d9d0;flex:1;min-width:0;}
   .leg .stations small{display:block;color:var(--grey);font-size:11px;margin-top:2px;}
-  .leg .time{font-size:16px;font-weight:700;white-space:nowrap;}
+  .leg .time{font-size:16px;font-weight:700;white-space:nowrap;display:flex;flex-direction:column;align-items:flex-end;gap:2px;}
   .leg .time.delayed{color:var(--red);}
   .leg .time.ontime{color:var(--green);}
+
+  .platform{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    line-height:1;flex-shrink:0;font-family:'Space Mono',monospace;font-size:9px;
+    color:var(--grey);letter-spacing:0.08em;
+  }
+  .platform span{
+    font-family:'Archivo',sans-serif;font-weight:900;font-size:28px;color:#fff;
+    margin-top:2px;text-shadow:0 0 10px rgba(255,255,255,0.15);
+  }
+
+  .delay-badge{
+    font-family:'Space Mono',monospace;font-size:10px;font-weight:700;
+    padding:1px 6px;border-radius:10px;letter-spacing:0.03em;text-transform:none;
+  }
+  .delay-badge.ok{color:var(--green);border:1px solid var(--green);}
+  .delay-badge.bad{color:var(--red);border:1px solid var(--red);background:rgba(255,77,77,0.08);}
+
+  .leg.clickable{cursor:pointer;}
+  .leg.clickable:hover{background:rgba(255,176,0,0.04);}
+  .leg.clickable .stations small{text-decoration:underline dotted var(--grey);}
+
+  .history{display:none;padding:0 0 8px;}
+  .history.open{display:block;}
+  .history-title{font-size:10px;color:var(--grey);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:4px;}
+  .history-row{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:4px 8px;font-size:12px;color:#d9d9d0;background:rgba(255,255,255,0.02);
+    border-radius:3px;margin-bottom:3px;gap:8px;
+  }
+  .history-row span:last-child{display:flex;align-items:center;gap:6px;white-space:nowrap;}
+  .history-loading, .history-empty, .history-error{font-size:11px;color:var(--grey);padding:4px 8px;}
+  .history-error{color:var(--red);}
 
   .changetime{
     display:flex;justify-content:space-between;align-items:baseline;
@@ -202,8 +235,9 @@
 
   <footer>
     Live times come from National Rail's real-time feed (via a public Darwin proxy). Each card finds the next realistic departure at or after your chosen time, follows it to the change station, then finds the next connecting service on to Exeter St Davids.<br>
-    Each time is tagged <strong style="color:var(--amber);">live</strong> when it's a real-time estimate, or <strong style="color:var(--amber-dim);">sched</strong> when Darwin has no live prediction yet and it's showing the timetabled time instead.<br>
-    No minimum change time is enforced — the connection gap is shown large so you can judge for yourself whether it's workable. If there's genuinely no later service that day, the card says "ROUTE NOT POSSIBLE" rather than showing a made-up or impossible connection time.<br><br>
+    Each time is tagged <strong style="color:var(--amber-dim);">sched</strong> when Darwin has no live prediction yet and it's showing the timetabled time instead; otherwise the badge under the time shows the live delay against schedule — "on time" or "+N min".<br>
+    No minimum change time is enforced — the connection gap is shown large so you can judge for yourself whether it's workable. If there's genuinely no later service that day, the card says "ROUTE NOT POSSIBLE" rather than showing a made-up or impossible connection time.<br>
+    Tap either leg to see how delayed that train was at its last 3 stops — useful for spotting one that's steadily losing more time as it goes, versus one that picked up a delay early and has held steady.<br><br>
     If you're viewing this inside the Claude chat window, live data won't load at all — Claude's artifact preview blocks outside network calls entirely. Save this file and open it directly in your own browser to get live data.
   </footer>
 </div>
@@ -265,16 +299,17 @@ function callingPointTime(service, crs){
 //  - missing etd entirely -> source = sched (we only have the timetabled time)
 function interpretStatus(std, etd){
   const stdMin = parseHHMM(std);
-  if(!etd) return { min: stdMin, delayed: false, cancelled: false, noReport: false, source: 'sched', raw: null };
+  if(!etd) return { min: stdMin, stdMin, delayMin: 0, delayed: false, cancelled: false, noReport: false, source: 'sched', raw: null };
   const norm = etd.trim().toLowerCase();
-  if(norm === 'on time') return { min: stdMin, delayed: false, cancelled: false, noReport: false, source: 'live', raw: etd };
-  if(norm === 'no report') return { min: stdMin, delayed: false, cancelled: false, noReport: true, source: 'sched', raw: etd };
-  if(norm === 'cancelled') return { min: stdMin, delayed: false, cancelled: true, noReport: false, source: 'live', raw: etd };
-  if(norm === 'delayed') return { min: stdMin, delayed: true, cancelled: false, noReport: false, source: 'live', raw: etd };
+  if(norm === 'on time') return { min: stdMin, stdMin, delayMin: 0, delayed: false, cancelled: false, noReport: false, source: 'live', raw: etd };
+  if(norm === 'no report') return { min: stdMin, stdMin, delayMin: 0, delayed: false, cancelled: false, noReport: true, source: 'sched', raw: etd };
+  if(norm === 'cancelled') return { min: stdMin, stdMin, delayMin: 0, delayed: false, cancelled: true, noReport: false, source: 'live', raw: etd };
+  if(norm === 'delayed') return { min: stdMin, stdMin, delayMin: null, delayed: true, cancelled: false, noReport: false, source: 'live', raw: etd };
   // otherwise treat as an HH:mm revised time
   const etdMin = parseHHMM(etd);
-  if(etdMin === null) return { min: stdMin, delayed: false, cancelled: false, noReport: false, source: 'sched', raw: etd };
-  return { min: etdMin, delayed: etdMin > stdMin, cancelled: false, noReport: false, source: 'live', raw: etd };
+  if(etdMin === null) return { min: stdMin, stdMin, delayMin: 0, delayed: false, cancelled: false, noReport: false, source: 'sched', raw: etd };
+  const delayMin = etdMin - stdMin;
+  return { min: etdMin, stdMin, delayMin, delayed: delayMin > 0, cancelled: false, noReport: false, source: 'live', raw: etd };
 }
 
 async function fetchBoard(fromCrs, toCrs){
@@ -285,6 +320,63 @@ async function fetchBoard(fromCrs, toCrs){
     throw new Error(`board fetch failed (${res.status})${body ? ': ' + body.slice(0,120) : ''}`);
   }
   return res.json();
+}
+
+// Click a leg to see how delayed it was at the last few stations it called at —
+// useful for spotting a train that's progressively losing more time as it goes.
+// We pull this from the arrivals board at the departure station (same service, matched
+// by ID) rather than the /service/ endpoint, which doesn't seem to allow browser fetches.
+async function toggleHistory(key, legNum, serviceId, atCrs){
+  const container = document.getElementById(`history-${key}-${legNum}`);
+  if(!container) return;
+
+  if(container.classList.contains('open')){
+    container.classList.remove('open');
+    container.innerHTML = '';
+    return;
+  }
+  container.classList.add('open');
+
+  if(!serviceId){
+    container.innerHTML = `<div class="history-error">No service ID available for this train.</div>`;
+    return;
+  }
+
+  container.innerHTML = `<div class="history-loading">Loading calling point history…</div>`;
+  try{
+    const url = `${HUXLEY_BASE}/arrivals/${atCrs}?expand=true&timeWindow=120`;
+    const res = await fetch(url, { headers: { 'Accept':'application/json' } });
+    if(!res.ok) throw new Error(`status ${res.status}`);
+    const data = await res.json();
+    const match = (data.trainServices || []).find(s => s.serviceIdUrlSafe === serviceId);
+    if(!match){
+      container.innerHTML = `<div class="history-error">Couldn't find this service on the arrivals board (it may have just left the window).</div>`;
+      return;
+    }
+    const groups = match.previousCallingPoints || [];
+    let cps = [];
+    for(const g of groups){ cps = cps.concat(g.callingPoint || []); }
+    if(cps.length === 0){
+      container.innerHTML = `<div class="history-empty">This is the first stop — no earlier calling points to show.</div>`;
+      return;
+    }
+    // Sort chronologically by scheduled time so "last 3" reliably means the 3 most
+    // recently called stops, regardless of the order the API returns them in.
+    const withStatus = cps.map(cp => ({ cp, status: interpretStatus(cp.st, cp.et) }));
+    withStatus.sort((a,b) => a.status.stdMin - b.status.stdMin);
+    const last3 = withStatus.slice(-3);
+    const rows = last3.map(({cp, status}) => {
+      let badge;
+      if(status.source === 'sched') badge = `<span class="src-tag sched">sched</span>`;
+      else if(!status.delayed) badge = `<span class="delay-badge ok">on time</span>`;
+      else if(status.delayMin === null || status.delayMin === undefined) badge = `<span class="delay-badge bad">delayed</span>`;
+      else badge = `<span class="delay-badge bad">+${status.delayMin} min</span>`;
+      return `<div class="history-row"><span>${cp.locationName}</span><span>${fmt(status.stdMin)}${badge}</span></div>`;
+    }).join('');
+    container.innerHTML = `<div class="history-title">Last ${last3.length} stop${last3.length === 1 ? '' : 's'} called</div>${rows}`;
+  }catch(e){
+    container.innerHTML = `<div class="history-error">Couldn't load history (${e.message}).</div>`;
+  }
 }
 
 async function computeRoute(key){
@@ -299,6 +391,7 @@ async function computeRoute(key){
   const leg1Dep = leg1Status.min;
   const leg1DepDelayed = leg1Status.delayed;
   const leg1Source = leg1Status.source;
+  const leg1DelayMin = leg1Status.delayMin;
   const cpAtInterchange = callingPointTime(leg1, interchange);
   const leg1ArrAtInterchange = cpAtInterchange ? cpAtInterchange.min : leg1Dep;
 
@@ -313,15 +406,18 @@ async function computeRoute(key){
   const leg2Dep = leg2Status.min;
   const leg2DepDelayed = leg2Status.delayed;
   const leg2Source = leg2Status.source;
+  const leg2DelayMin = leg2Status.delayMin;
   const cpAtExeter = callingPointTime(leg2, 'EXD');
   const leg2ArrAtExeter = cpAtExeter ? cpAtExeter.min : leg2Dep;
 
   const actualGap = leg2Dep - leg1ArrAtInterchange;
 
   return {
-    leg1Dep, leg1DepDelayed, leg1Source, leg1Platform: leg1.platform,
+    leg1Dep, leg1DepDelayed, leg1Source, leg1DelayMin, leg1Platform: leg1.platform,
+    leg1ServiceId: leg1.serviceIdUrlSafe,
     leg1ArrAtInterchange,
-    leg2Dep, leg2DepDelayed, leg2Source, leg2Platform: leg2.platform,
+    leg2Dep, leg2DepDelayed, leg2Source, leg2DelayMin, leg2Platform: leg2.platform,
+    leg2ServiceId: leg2.serviceIdUrlSafe,
     leg2ArrAtExeter,
     actualGap,
     leg1Operator: leg1.operator, leg2Operator: leg2.operator
@@ -334,21 +430,31 @@ function renderResult(key, r, target){
   const arrivalEl = document.getElementById(`arrival${key}`);
   const noteEl = document.getElementById(`note${key}`);
 
-  const tag = (src) => `<span class="src-tag ${src === 'sched' ? 'sched' : ''}">${src === 'sched' ? 'sched' : 'live'}</span>`;
+  const tag = (src) => src === 'sched' ? `<span class="src-tag sched">sched</span>` : '';
+  const delayBadge = (delayed, delayMin, source) => {
+    if(source === 'sched') return '';
+    if(!delayed) return `<span class="delay-badge ok">on time</span>`;
+    if(delayMin === null || delayMin === undefined) return `<span class="delay-badge bad">delayed</span>`;
+    return `<span class="delay-badge bad">+${delayMin} min</span>`;
+  };
 
   legsEl.innerHTML = `
-    <div class="leg">
-      <div class="stations">Bath Spa → ${INTERCHANGE_NAME[key]}<small>arrive ~${fmt(r.leg1ArrAtInterchange)}${r.leg1Platform ? ' · plat '+r.leg1Platform : ''}</small></div>
-      <div class="time ${r.leg1DepDelayed ? 'delayed':'ontime'}">${fmt(r.leg1Dep)}${tag(r.leg1Source)}</div>
+    <div class="leg clickable" onclick="toggleHistory('${key}',1,'${r.leg1ServiceId || ''}','BTH')">
+      <div class="stations">Bath Spa → ${INTERCHANGE_NAME[key]}<small>arrive ~${fmt(r.leg1ArrAtInterchange)}${r.leg1Platform ? '' : ''} · tap for history</small></div>
+      <div class="time ${r.leg1DepDelayed ? 'delayed':'ontime'}">${fmt(r.leg1Dep)}${tag(r.leg1Source)}${delayBadge(r.leg1DepDelayed, r.leg1DelayMin, r.leg1Source)}</div>
+      ${r.leg1Platform ? `<div class="platform">PLAT<span>${r.leg1Platform}</span></div>` : ''}
     </div>
+    <div class="history" id="history-${key}-1"></div>
     <div class="changetime">
       <span>Change time at ${INTERCHANGE_NAME[key]}</span>
       <span class="changetime-val">${r.actualGap} min</span>
     </div>
-    <div class="leg">
-      <div class="stations">${INTERCHANGE_NAME[key]} → Exeter St Davids<small>${r.leg2Platform ? 'plat '+r.leg2Platform : ''}</small></div>
-      <div class="time ${r.leg2DepDelayed ? 'delayed':'ontime'}">${fmt(r.leg2Dep)}${tag(r.leg2Source)}</div>
+    <div class="leg clickable" onclick="toggleHistory('${key}',2,'${r.leg2ServiceId || ''}','${INTERCHANGE[key]}')">
+      <div class="stations">${INTERCHANGE_NAME[key]} → Exeter St Davids<small>tap for history</small></div>
+      <div class="time ${r.leg2DepDelayed ? 'delayed':'ontime'}">${fmt(r.leg2Dep)}${tag(r.leg2Source)}${delayBadge(r.leg2DepDelayed, r.leg2DelayMin, r.leg2Source)}</div>
+      ${r.leg2Platform ? `<div class="platform">PLAT<span>${r.leg2Platform}</span></div>` : ''}
     </div>
+    <div class="history" id="history-${key}-2"></div>
   `;
 
   statusEl.textContent = (r.leg1DepDelayed || r.leg2DepDelayed) ? 'RUNNING, OK' : 'ON TIME';
