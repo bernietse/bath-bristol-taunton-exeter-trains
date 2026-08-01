@@ -283,8 +283,8 @@ function callingPointTime(service, crs){
   for(const g of groups){
     const cp = (g.callingPoint || []).find(p => p.crs === crs);
     if(cp){
-      const status = interpretStatus(cp.st, cp.et);
-      return { min: status.min, cancelled: status.cancelled, delayed: status.delayed };
+      const status = interpretCallingPoint(cp);
+      return { min: status.min, stdMin: status.stdMin, source: status.source, actual: status.actual, cancelled: status.cancelled, delayed: status.delayed };
     }
   }
   return null;
@@ -310,6 +310,25 @@ function interpretStatus(std, etd){
   if(etdMin === null) return { min: stdMin, stdMin, delayMin: 0, delayed: false, cancelled: false, noReport: false, source: 'sched', raw: etd };
   const delayMin = etdMin - stdMin;
   return { min: etdMin, stdMin, delayMin, delayed: delayMin > 0, cancelled: false, noReport: false, source: 'live', raw: etd };
+}
+
+// A calling point that the train has already passed gets its *actual* recorded time
+// in the "at" field — Darwin stops updating "et" once that happens, so a naive check
+// of "et" alone falls back to looking like no live data at all. Always prefer "at"
+// when present; only fall back to the "et" estimate (via interpretStatus) otherwise.
+function interpretCallingPoint(cp){
+  if(cp.at){
+    const stdMin = parseHHMM(cp.st);
+    const norm = cp.at.trim().toLowerCase();
+    if(norm === 'on time') return { min: stdMin, stdMin, delayMin: 0, delayed: false, cancelled: false, noReport: false, source: 'live', actual: true, raw: cp.at };
+    if(norm === 'cancelled') return { min: stdMin, stdMin, delayMin: 0, delayed: false, cancelled: true, noReport: false, source: 'live', actual: true, raw: cp.at };
+    const atMin = parseHHMM(cp.at);
+    if(atMin !== null){
+      const delayMin = atMin - stdMin;
+      return { min: atMin, stdMin, delayMin, delayed: delayMin > 0, cancelled: false, noReport: false, source: 'live', actual: true, raw: cp.at };
+    }
+  }
+  return { ...interpretStatus(cp.st, cp.et), actual: false };
 }
 
 async function fetchBoard(fromCrs, toCrs){
@@ -362,7 +381,7 @@ async function toggleHistory(key, legNum, serviceId, atCrs){
     }
     // Sort chronologically by scheduled time so "last 3" reliably means the 3 most
     // recently called stops, regardless of the order the API returns them in.
-    const withStatus = cps.map(cp => ({ cp, status: interpretStatus(cp.st, cp.et) }));
+    const withStatus = cps.map(cp => ({ cp, status: interpretCallingPoint(cp) }));
     withStatus.sort((a,b) => a.status.stdMin - b.status.stdMin);
     const last3 = withStatus.slice(-3);
     const rows = last3.map(({cp, status}) => {
@@ -379,6 +398,21 @@ async function toggleHistory(key, legNum, serviceId, atCrs){
   }
 }
 
+// A downstream calling point often has no live estimate of its own yet (Darwin hasn't
+// pushed one), so callingPointTime() falls back to its bare scheduled time — that's stale
+// once we know the train is running late. Separately, even a "live" estimate can lag
+// behind reality: if it's not a confirmed actual arrival and it's already earlier than
+// right now, Darwin simply hasn't recalculated it yet, so it can't be trusted either.
+// In both cases, project the known delay forward instead, and as an absolute last resort
+// never show a time earlier than the departure it follows, or earlier than right now.
+function resolveDownstreamTime(cp, depMin, depDelayMin, nowMin){
+  if(!cp) return Math.max(depMin, nowMin);
+  const trustworthy = cp.source === 'live' && (cp.actual || cp.min >= nowMin);
+  if(trustworthy) return Math.max(cp.min, depMin);
+  const projected = depDelayMin > 0 ? cp.stdMin + depDelayMin : cp.min;
+  return Math.max(projected, depMin, nowMin);
+}
+
 async function computeRoute(key){
   const interchange = INTERCHANGE[key];
   const nowMin = new Date().getHours()*60 + new Date().getMinutes();
@@ -387,13 +421,13 @@ async function computeRoute(key){
   const board1 = await fetchBoard('BTH', interchange);
   const leg1 = pickService(board1.trainServices, nowMin);
   if(!leg1) throw new Error('no next train');
-  const leg1Status = interpretStatus(leg1.std, leg1.etd);
+  const leg1Status = interpretCallingPoint({ st: leg1.std, et: leg1.etd, at: leg1.atd });
   const leg1Dep = leg1Status.min;
   const leg1DepDelayed = leg1Status.delayed;
   const leg1Source = leg1Status.source;
   const leg1DelayMin = leg1Status.delayMin;
   const cpAtInterchange = callingPointTime(leg1, interchange);
-  const leg1ArrAtInterchange = cpAtInterchange ? cpAtInterchange.min : leg1Dep;
+  const leg1ArrAtInterchange = resolveDownstreamTime(cpAtInterchange, leg1Dep, leg1DelayMin, nowMin);
 
   // Leg 2: interchange -> Exeter, needs to depart after arrival + min connection.
   // pickService only ever returns a service at/after this time (or null) — it never
@@ -402,13 +436,13 @@ async function computeRoute(key){
   const board2 = await fetchBoard(interchange, 'EXD');
   const leg2 = pickService(board2.trainServices, notBefore);
   if(!leg2) throw new Error('no next train');
-  const leg2Status = interpretStatus(leg2.std, leg2.etd);
+  const leg2Status = interpretCallingPoint({ st: leg2.std, et: leg2.etd, at: leg2.atd });
   const leg2Dep = leg2Status.min;
   const leg2DepDelayed = leg2Status.delayed;
   const leg2Source = leg2Status.source;
   const leg2DelayMin = leg2Status.delayMin;
   const cpAtExeter = callingPointTime(leg2, 'EXD');
-  const leg2ArrAtExeter = cpAtExeter ? cpAtExeter.min : leg2Dep;
+  const leg2ArrAtExeter = resolveDownstreamTime(cpAtExeter, leg2Dep, leg2DelayMin, nowMin);
 
   const actualGap = leg2Dep - leg1ArrAtInterchange;
 
